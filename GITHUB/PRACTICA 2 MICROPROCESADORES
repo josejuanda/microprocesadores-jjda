@@ -1,0 +1,70 @@
+; -------------------------
+        ; Data area
+        ; -------------------------
+        area    |.data|, data, readwrite
+        align
+n_value     dcd     47              
+
+MAX_N       equ     47
+STORAGE_BASE equ    0x20001000    ; dirección SRAM donde se depositarán los resultados
+
+        ; -------------------------
+        ; Código
+        ; -------------------------
+        area    |.text|, code, readonly
+        entry
+        export  __main
+
+__main
+        ; Cargar n desde la zona de datos
+        ldr     r0, =n_value
+        ldr     r1, [r0]            ; r1 = n
+
+        ; Limitar n a MAX_N para evitar overflow de 32 bits
+        cmp     r1, #MAX_N
+        ble     fib_start
+        mov     r1, #MAX_N
+
+fib_start
+        ; Inicializar puntero de escritura en SRAM (dirección base)
+        ldr     r3, =STORAGE_BASE   ; r3 = ptr_out
+
+        ; F0 = 0 -> almacenar en [ptr_out]
+        mov     r4, #0              ; r4 = prev2 (F_{i-2})
+        str     r4, [r3]            ; store F0
+
+        ; Si n == 0 -> terminar
+        cmp     r1, #0
+        beq     fib_done
+
+        ; F1 = 1 -> almacenar en [ptr_out + 4]
+        mov     r5, #1              ; r5 = prev1 (F_{i-1})
+        add     r3, r3, #4
+        str     r5, [r3]
+
+        ; Si n == 1 -> terminar
+        cmp     r1, #1
+        beq     fib_done
+
+        ; Bucle: i = 2 .. n  -> calcular F_i = prev1 + prev2, almacenar
+        mov     r6, #2              ; r6 = i (contador de índice)
+
+fib_loop
+        add     r7, r4, r5          ; r7 = curr = prev2 + prev1  (F_i)
+
+        add     r3, r3, #4          ; avanzar puntero de almacenamiento
+        str     r7, [r3]            ; almacenar F_i
+
+        ; actualizar prev2, prev1
+        mov     r4, r5
+        mov     r5, r7
+
+        add     r6, r6, #1          ; i++
+        cmp     r6, r1
+        ble     fib_loop
+
+fib_done
+        ; Fin: quedarse en bucle infinito (típico en sistemas embebidos)
+        b       fib_done
+
+        end
